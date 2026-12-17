@@ -1,0 +1,6 @@
+{
+  "name": "NARH",
+  "description": "A cinema-grade media hub and player with multi-profile sync, bring-your-own add-ons, and adaptive streaming.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "A household profile under a signed-in NARH user account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Profile display name (1-30 chars)." },
+        "avatarColor": { "type": "string", "description": "Hex accent color for avatar." },
+        "avatarIcon": { "type": "string", "description": "Icon identifier for profile." },
+        "kidsMode": { "type": "boolean", "description": "Whether family-friendly filtering is enabled." },
+        "preferredQuality": { "type": "string", "description": "Preferred stream quality label." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "name", "avatarColor", "avatarIcon", "kidsMode", "preferredQuality", "createdAt", "updatedAt"]
+    },
+    "LibraryEntry": {
+      "title": "LibraryEntry",
+      "description": "A movie, series, or stream saved to a profile's watchlist or completed library.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "profileId": { "type": "string", "description": "Profile document ID." },
+        "mediaId": { "type": "string", "description": "Media item identifier." },
+        "title": { "type": "string", "description": "Media title." },
+        "mediaType": { "type": "string", "enum": ["movie", "series", "stream"], "description": "Category of media." },
+        "posterUrl": { "type": "string", "description": "Poster artwork URL or drawable key." },
+        "backdropUrl": { "type": "string", "description": "Backdrop artwork URL or drawable key." },
+        "year": { "type": "string", "description": "Release year." },
+        "rating": { "type": "string", "description": "Rating string." },
+        "streamUrl": { "type": "string", "description": "Primary playable stream URL." },
+        "status": { "type": "string", "enum": ["watchlist", "completed"], "description": "Library bucket status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "profileId", "mediaId", "title", "mediaType", "posterUrl", "backdropUrl", "year", "rating", "streamUrl", "status", "createdAt", "updatedAt"]
+    },
+    "WatchProgress": {
+      "title": "WatchProgress",
+      "description": "Playback progress and resume state for a media item or episode.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "profileId": { "type": "string", "description": "Profile document ID." },
+        "mediaId": { "type": "string", "description": "Media item identifier." },
+        "title": { "type": "string", "description": "Media title." },
+        "mediaType": { "type": "string", "enum": ["movie", "series", "stream"], "description": "Category of media." },
+        "posterUrl": { "type": "string", "description": "Poster artwork URL." },
+        "backdropUrl": { "type": "string", "description": "Backdrop artwork URL." },
+        "streamUrl": { "type": "string", "description": "Last played stream URL." },
+        "episodeId": { "type": "string", "description": "Optional episode identifier." },
+        "episodeTitle": { "type": "string", "description": "Optional episode title." },
+        "seasonNumber": { "type": "integer", "description": "Season number (0 for movies)." },
+        "episodeNumber": { "type": "integer", "description": "Episode number (0 for movies)." },
+        "positionMs": { "type": "integer", "description": "Playback position in milliseconds." },
+        "durationMs": { "type": "integer", "description": "Total duration in milliseconds." },
+        "completed": { "type": "boolean", "description": "Whether playback finished." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "profileId", "mediaId", "title", "mediaType", "posterUrl", "backdropUrl", "streamUrl", "seasonNumber", "episodeNumber", "positionMs", "durationMs", "completed", "createdAt", "updatedAt"]
+    },
+    "MediaAddon": {
+      "title": "MediaAddon",
+      "description": "A user-configured Stremio-compatible or HTTP media add-on manifest.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "addonId": { "type": "string", "description": "Manifest addon identifier." },
+        "name": { "type": "string", "description": "Addon display name." },
+        "manifestUrl": { "type": "string", "description": "Addon manifest JSON URL." },
+        "description": { "type": "string", "description": "Addon description." },
+        "version": { "type": "string", "description": "Manifest version string." },
+        "enabled": { "type": "boolean", "description": "Whether the addon is active." },
+        "supportsCatalog": { "type": "boolean", "description": "Supports catalog resource." },
+        "supportsStream": { "type": "boolean", "description": "Supports stream resource." },
+        "supportsSubtitles": { "type": "boolean", "description": "Supports subtitle resource." },
+        "types": { "type": "array", "description": "Supported media types (max 10)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "addonId", "name", "manifestUrl", "description", "version", "enabled", "supportsCatalog", "supportsStream", "supportsSubtitles", "types", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Household profiles owned by the authenticated user."
+    },
+    "/users/{userId}/library/{itemId}": {
+      "schema": { "$ref": "#/entities/LibraryEntry" },
+      "description": "Saved watchlist and completed items scoped to user and profile."
+    },
+    "/users/{userId}/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/WatchProgress" },
+      "description": "Synced playback progress records scoped to user and profile."
+    },
+    "/users/{userId}/addons/{addonId}": {
+      "schema": { "$ref": "#/entities/MediaAddon" },
+      "description": "User-installed media source add-on manifests."
+    }
+  }
+}

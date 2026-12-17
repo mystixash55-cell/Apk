@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny all access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Validation helpers (Anti-Update-Gap)
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 30 &&
+             data.avatarColor is string && data.avatarColor.size() >= 4 && data.avatarColor.size() <= 16 &&
+             data.avatarIcon is string && data.avatarIcon.size() >= 1 && data.avatarIcon.size() <= 30 &&
+             data.kidsMode is bool &&
+             data.preferredQuality is string && data.preferredQuality.size() >= 2 && data.preferredQuality.size() <= 16 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLibraryEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.profileId is string && data.profileId.size() >= 1 && data.profileId.size() <= 128 &&
+             data.mediaId is string && data.mediaId.size() >= 1 && data.mediaId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.mediaType in ['movie', 'series', 'stream'] &&
+             data.posterUrl is string && data.posterUrl.size() <= 1000 &&
+             data.backdropUrl is string && data.backdropUrl.size() <= 1000 &&
+             data.year is string && data.year.size() <= 16 &&
+             data.rating is string && data.rating.size() <= 16 &&
+             data.streamUrl is string && data.streamUrl.size() <= 1000 &&
+             data.status in ['watchlist', 'completed'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWatchProgress(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.profileId is string && data.profileId.size() >= 1 && data.profileId.size() <= 128 &&
+             data.mediaId is string && data.mediaId.size() >= 1 && data.mediaId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.mediaType in ['movie', 'series', 'stream'] &&
+             data.posterUrl is string && data.posterUrl.size() <= 1000 &&
+             data.backdropUrl is string && data.backdropUrl.size() <= 1000 &&
+             data.streamUrl is string && data.streamUrl.size() <= 1000 &&
+             (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128)) &&
+             (!('episodeTitle' in data) || (data.episodeTitle is string && data.episodeTitle.size() <= 200)) &&
+             data.seasonNumber is int && data.seasonNumber >= 0 && data.seasonNumber <= 1000 &&
+             data.episodeNumber is int && data.episodeNumber >= 0 && data.episodeNumber <= 10000 &&
+             data.positionMs is int && data.positionMs >= 0 &&
+             data.durationMs is int && data.durationMs >= 0 &&
+             data.completed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMediaAddon(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.addonId is string && data.addonId.size() >= 1 && data.addonId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.manifestUrl is string && data.manifestUrl.size() >= 1 && data.manifestUrl.size() <= 1000 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+             data.enabled is bool &&
+             data.supportsCatalog is bool &&
+             data.supportsStream is bool &&
+             data.supportsSubtitles is bool &&
+             data.types is list && data.types.size() <= 10 &&
+             (data.types.size() == 0 || data.types[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      // Subcollection: Household Profiles
+      match /profiles/{profileId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow create: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'avatarColor', 'avatarIcon', 'kidsMode', 'preferredQuality', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'avatarColor', 'avatarIcon', 'kidsMode', 'preferredQuality', 'createdAt', 'updatedAt']) &&
+                         isValidUserProfile(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         isValidUserProfile(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'avatarColor', 'avatarIcon', 'kidsMode', 'preferredQuality', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      // Subcollection: Library & Watchlist
+      match /library/{itemId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'profileId', 'mediaId', 'title', 'mediaType', 'posterUrl', 'backdropUrl', 'year', 'rating', 'streamUrl', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'profileId', 'mediaId', 'title', 'mediaType', 'posterUrl', 'backdropUrl', 'year', 'rating', 'streamUrl', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidLibraryEntry(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidLibraryEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().profileId == existing().profileId &&
+                         incoming().mediaId == existing().mediaId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mediaType', 'posterUrl', 'backdropUrl', 'year', 'rating', 'streamUrl', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      // Subcollection: Watch Progress
+      match /progress/{progressId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(progressId);
+        allow create: if isOwner(userId) &&
+                         isValidId(progressId) &&
+                         incoming().keys().hasAll(['userId', 'profileId', 'mediaId', 'title', 'mediaType', 'posterUrl', 'backdropUrl', 'streamUrl', 'seasonNumber', 'episodeNumber', 'positionMs', 'durationMs', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'profileId', 'mediaId', 'title', 'mediaType', 'posterUrl', 'backdropUrl', 'streamUrl', 'episodeId', 'episodeTitle', 'seasonNumber', 'episodeNumber', 'positionMs', 'durationMs', 'completed', 'createdAt', 'updatedAt']) &&
+                         isValidWatchProgress(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(progressId) &&
+                         isValidWatchProgress(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().profileId == existing().profileId &&
+                         incoming().mediaId == existing().mediaId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mediaType', 'posterUrl', 'backdropUrl', 'streamUrl', 'episodeId', 'episodeTitle', 'seasonNumber', 'episodeNumber', 'positionMs', 'durationMs', 'completed', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(progressId);
+      }
+
+      // Subcollection: Media Add-ons
+      match /addons/{addonId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(addonId);
+        allow create: if isOwner(userId) &&
+                         isValidId(addonId) &&
+                         incoming().keys().hasAll(['userId', 'addonId', 'name', 'manifestUrl', 'description', 'version', 'enabled', 'supportsCatalog', 'supportsStream', 'supportsSubtitles', 'types', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'addonId', 'name', 'manifestUrl', 'description', 'version', 'enabled', 'supportsCatalog', 'supportsStream', 'supportsSubtitles', 'types', 'createdAt', 'updatedAt']) &&
+                         isValidMediaAddon(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(addonId) &&
+                         isValidMediaAddon(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().addonId == existing().addonId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'manifestUrl', 'description', 'version', 'enabled', 'supportsCatalog', 'supportsStream', 'supportsSubtitles', 'types', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(addonId);
+      }
+    }
+  }
+}

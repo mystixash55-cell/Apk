@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">NARH</string>
+    <string name="tagline_cinema">Your personal cinema, unified.</string>
+    <string name="auth_subtitle">Sync profiles, watch progress, library collections, and media add-ons across your devices.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="continue_as_guest">Continue as Guest</string>
+    <string name="guest_mode_label">Guest Account (Local Only)</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_addons">Add-ons</string>
+    <string name="nav_profiles">Profiles</string>
+    <string name="action_play">Play Now</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_add_library">Add to List</string>
+    <string name="action_in_library">In My List</string>
+    <string name="action_skip_intro">Skip Intro</string>
+    <string name="action_add_addon">Install Add-on</string>
+    <string name="action_create_profile">New Profile</string>
+    <string name="empty_library_title">Your library is empty</string>
+    <string name="empty_library_subtitle">Bookmark films, series, or streams from Discover to sync them to this profile.</string>
+    <string name="empty_addons_title">Bring your own sources</string>
+    <string name="empty_addons_subtitle">Install any Stremio-compatible manifest URL or direct stream catalog to expand NARH.</string>
+</resources>
